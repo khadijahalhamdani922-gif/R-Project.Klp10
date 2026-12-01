@@ -1,0 +1,727 @@
+# ============================================================================
+# LEMBAR KERJA PRAKTIKUM ANALISIS DATA: VISUALISASI DATA DENGAN RSTUDIO
+# BERDASARKAN: SIntaks Visualisasi Data.R (data simulasi penjualan UMKM)
+# ============================================================================
+# Nama mahasiswa : Khadijah Alhamdani
+# NIM            : 250907502032
+# Kelas          : KELAS C
+# Tanggal        : 30 Oktober 2026
+# ============================================================================
+
+# ============================================================
+# BAGIAN 1. INSTALASI DAN PEMANGGILAN PAKET
+# ============================================================
+
+paket <- c("ggplot2", "dplyr", "tidyr", "plotly")
+
+paket_belum_ada <- paket[
+  !paket %in% installed.packages()[, "Package"]
+]
+
+if (length(paket_belum_ada) > 0) {
+  install.packages(paket_belum_ada)
+}
+
+library(ggplot2)
+library(dplyr)
+library(tidyr)
+library(plotly)
+
+theme_set(theme_minimal())
+
+
+# ============================================================
+# BAGIAN 2. MEMBUAT DATA SIMULASI
+# ============================================================
+
+set.seed(123)
+
+n <- 365
+
+data_umkm <- data.frame(
+  Tanggal = seq(
+    as.Date("2025-01-01"),
+    by = "day",
+    length.out = n
+  ),
+  Produk = sample(
+    c("Makanan", "Minuman", "Pakaian", "Aksesori"),
+    n, replace = TRUE
+  ),
+  Wilayah = sample(
+    c("Makassar", "Gowa", "Maros"),
+    n, replace = TRUE
+  ),
+  Metode = sample(
+    c("Tunai", "Transfer", "E-Wallet"),
+    n, replace = TRUE
+  ),
+  Jumlah = sample(1:20, n, replace = TRUE),
+  Harga = sample(
+    seq(10000, 100000, by = 5000),
+    n, replace = TRUE
+  )
+)
+
+data_umkm <- data_umkm %>%
+  mutate(
+    Penjualan = Jumlah * Harga,
+    Bulan = format(Tanggal, "%Y-%m"),
+    Nama_Bulan = factor(
+      format(Tanggal, "%b"),
+      levels = c(
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+      )
+    )
+  )
+
+# Memeriksa dataset
+head(data_umkm)
+str(data_umkm)
+summary(data_umkm)
+
+
+# ============================================================
+# BAGIAN 3. VISUALISASI DATA KATEGORIK
+# ============================================================
+
+# ------------------------------------------------------------
+# 1. BAR CHART: FREKUENSI TRANSAKSI PER PRODUK
+# ------------------------------------------------------------
+
+frekuensi_produk <- data_umkm %>%
+  count(Produk)
+
+ggplot(frekuensi_produk, aes(x = Produk, y = n)) +
+  geom_col(fill = "#2F4156", width = 0.6) +
+  labs(
+    title = "Frekuensi Transaksi Penjualan Berdasarkan Kategori Produk",
+    x = "Kategori Produk",
+    y = "Jumlah Transaksi"
+  )
+
+
+# ------------------------------------------------------------
+# 2. PIE CHART: PROPORSI TRANSAKSI PER PRODUK
+# ------------------------------------------------------------
+
+ggplot(
+  frekuensi_produk,
+  aes(x = "", y = n, fill = Produk)
+) +
+  geom_col(width = 1) +
+  scale_fill_brewer(palette = "Set2") +
+  coord_polar(theta = "y") +
+  labs(
+    title = "Proporsi Transaksi Penjualan Berdasarkan Kategori Produk",
+    fill = "Kategori Produk"
+  ) +
+  theme_void()
+
+
+# ------------------------------------------------------------
+# 3. STACKED BAR CHART: PRODUK PER WILAYAH
+# ------------------------------------------------------------
+
+ggplot(data_umkm, aes(x = Wilayah, fill = Produk)) +
+  geom_bar(width = 0.6) +
+  scale_fill_brewer(palette = "Set2") +
+  labs(
+    title = "Komposisi Transaksi Penjualan Produk pada Setiap Wilayah",
+    x = "Wilayah Operasional",
+    y = "Jumlah Transaksi",
+    fill = "Kategori Produk"
+  )
+
+
+# ------------------------------------------------------------
+# 4. 100% STACKED BAR CHART: PROPORSI PRODUK PER WILAYAH
+# ------------------------------------------------------------
+
+ggplot(data_umkm, aes(x = Wilayah, fill = Produk)) +
+  geom_bar(position = "fill", width = 0.6) +
+  scale_fill_brewer(palette = "Set2") +
+  scale_y_continuous(labels = scales::percent) +
+  labs(
+    title = "Persentase Proporsi Kategori Produk di Masing-Masing Wilayah",
+    x = "Wilayah Operasional",
+    y = "Proporsi (%)",
+    fill = "Kategori Produk"
+  )
+
+
+# ------------------------------------------------------------
+# 5. GROUPED BAR CHART: TRANSAKSI PER PRODUK DAN WILAYAH
+# ------------------------------------------------------------
+
+ggplot(data_umkm, aes(x = Produk, fill = Wilayah)) +
+  geom_bar(position = "dodge", width = 0.7) +
+  scale_fill_brewer(palette = "Set1") +
+  labs(
+    title = "Perbandingan Frekuensi Transaksi Produk Antarwilayah",
+    x = "Kategori Produk",
+    y = "Jumlah Transaksi",
+    fill = "Wilayah Operasional"
+  )
+
+
+# ------------------------------------------------------------
+# 6. BAR CHART HORIZONTAL: TOTAL PENJUALAN PER PRODUK
+# ------------------------------------------------------------
+
+ringkasan_produk <- data_umkm %>%
+  group_by(Produk) %>%
+  summarise(
+    Total_Penjualan = sum(Penjualan),
+    .groups = "drop"
+  )
+
+ggplot(
+  ringkasan_produk,
+  aes(
+    x = reorder(Produk, Total_Penjualan),
+    y = Total_Penjualan
+  )
+) +
+  geom_col(fill = "#2F4156", width = 0.6) +
+  coord_flip() +
+  labs(
+    title = "Peringkat Kategori Produk Berdasarkan Total Rupiah Penjualan",
+    x = "Kategori Produk",
+    y = "Total Penjualan (Rp)"
+  )
+
+
+# ============================================================
+# BAGIAN 4. VISUALISASI DATA NUMERIK
+# ============================================================
+
+# ------------------------------------------------------------
+# 7. HISTOGRAM: DISTRIBUSI PENJUALAN
+# ------------------------------------------------------------
+
+ggplot(data_umkm, aes(x = Penjualan)) +
+  geom_histogram(
+    bins = 20,
+    fill = "#336699",
+    color = "white"
+  ) +
+  labs(
+    title = "Distribusi Frekuensi Nilai Transaksi Penjualan UMKM",
+    x = "Penjualan (Rp)",
+    y = "Frekuensi"
+  )
+
+
+# ------------------------------------------------------------
+# 8. DENSITY PLOT: KEPADATAN PENJUALAN
+# ------------------------------------------------------------
+
+ggplot(data_umkm, aes(x = Penjualan)) +
+  geom_density(fill = "#336699", alpha = 0.5) +
+  labs(
+    title = "Kurva Kepadatan Sebaran Nilai Transaksi Harian UMKM",
+    x = "Penjualan (Rp)",
+    y = "Kepadatan"
+  )
+
+
+# ------------------------------------------------------------
+# 9. BOXPLOT: SEBARAN PENJUALAN PER PRODUK
+# ------------------------------------------------------------
+
+ggplot(
+  data_umkm,
+  aes(x = Produk, y = Penjualan, fill = Produk)
+) +
+  geom_boxplot(width = 0.5, outlier.color = "red") +
+  labs(
+    title = "Sebaran Median dan Pencilan Nilai Penjualan per Produk",
+    x = "Kategori Produk",
+    y = "Penjualan (Rp)"
+  ) +
+  theme(legend.position = "none")
+
+
+# ------------------------------------------------------------
+# 10. VIOLIN PLOT: DISTRIBUSI PENJUALAN PER PRODUK
+# ------------------------------------------------------------
+
+ggplot(
+  data_umkm,
+  aes(x = Produk, y = Penjualan, fill = Produk)
+) +
+  geom_violin(trim = FALSE, alpha = 0.7) +
+  labs(
+    title = "Bentuk Sebaran Kepadatan Penjualan pada Setiap Produk",
+    x = "Kategori Produk",
+    y = "Penjualan (Rp)"
+  ) +
+  theme(legend.position = "none")
+
+
+# ------------------------------------------------------------
+# 11. ECDF: DISTRIBUSI KUMULATIF PENJUALAN
+# ------------------------------------------------------------
+
+ggplot(data_umkm, aes(x = Penjualan)) +
+  stat_ecdf(geom = "step", color = "#2F4156", linewidth = 1) +
+  labs(
+    title = "Fungsi Distribusi Kumulatif Empiris (ECDF) Penjualan",
+    x = "Penjualan (Rp)",
+    y = "Proporsi Kumulatif"
+  )
+
+
+# ------------------------------------------------------------
+# 12. DENSITY PLOT PER PRODUK
+# ------------------------------------------------------------
+
+ggplot(
+  data_umkm,
+  aes(x = Penjualan, color = Produk, fill = Produk)
+) +
+  geom_density(alpha = 0.3, linewidth = 0.8) +
+  labs(
+    title = "Perbandingan Kurva Kepadatan Penjualan Antarproduk",
+    x = "Penjualan (Rp)",
+    y = "Kepadatan",
+    color = "Produk",
+    fill = "Produk"
+  )
+
+
+# ============================================================
+# BAGIAN 5. VISUALISASI HUBUNGAN ANTARVARIABEL
+# ============================================================
+
+# ------------------------------------------------------------
+# 13. SCATTER PLOT: JUMLAH DAN PENJUALAN
+# ------------------------------------------------------------
+
+ggplot(data_umkm, aes(x = Jumlah, y = Penjualan)) +
+  geom_point(alpha = 0.6, size = 2, color = "#2F4156") +
+  labs(
+    title = "Hubungan Antara Kuantitas Unit dan Nilai Penjualan",
+    x = "Jumlah Produk",
+    y = "Penjualan (Rp)"
+  )
+
+
+# ------------------------------------------------------------
+# 14. SCATTER PLOT DENGAN GARIS REGRESI
+# ------------------------------------------------------------
+
+ggplot(data_umkm, aes(x = Jumlah, y = Penjualan)) +
+  geom_point(alpha = 0.5) +
+  geom_smooth(method = "lm", se = TRUE, color = "red", linewidth = 1) +
+  labs(
+    title = "Pola Hubungan Linear Kuantitas Produk dan Penjualan",
+    x = "Jumlah Produk",
+    y = "Penjualan (Rp)"
+  )
+
+
+# ------------------------------------------------------------
+# 15. BUBBLE CHART: JUMLAH, HARGA, DAN PENJUALAN
+# ------------------------------------------------------------
+
+ggplot(
+  data_umkm,
+  aes(
+    x = Jumlah,
+    y = Harga,
+    size = Penjualan,
+    color = Produk
+  )
+) +
+  geom_point(alpha = 0.6) +
+  scale_size_continuous(range = c(2, 10)) +
+  labs(
+    title = "Visualisasi Tiga Variabel: Jumlah, Harga, dan Penjualan",
+    x = "Jumlah Produk",
+    y = "Harga (Rp)",
+    size = "Penjualan",
+    color = "Produk"
+  )
+
+
+# ------------------------------------------------------------
+# 16. CORRELATION HEATMAP: KORELASI VARIABEL NUMERIK
+# ------------------------------------------------------------
+
+data_numerik <- data_umkm %>%
+  select(Jumlah, Harga, Penjualan)
+
+matriks_korelasi <- cor(data_numerik)
+
+data_korelasi <- as.data.frame(
+  as.table(matriks_korelasi)
+)
+
+colnames(data_korelasi) <- c(
+  "Variabel1", "Variabel2", "Korelasi"
+)
+
+ggplot(
+  data_korelasi,
+  aes(x = Variabel1, y = Variabel2, fill = Korelasi)
+) +
+  geom_tile(color = "white") +
+  geom_text(aes(label = round(Korelasi, 2)), size = 4) +
+  scale_fill_gradient2(
+    low = "#2F4156",
+    mid = "white",
+    high = "#336699",
+    midpoint = 0,
+    limits = c(-1, 1)
+  ) +
+  coord_equal() +
+  labs(
+    title = "Matriks Korelasi Pearson Variabel Numerik Penjualan",
+    x = NULL,
+    y = NULL,
+    fill = "Korelasi"
+  )
+
+
+# ------------------------------------------------------------
+# 17. PAIR PLOT: PASANGAN VARIABEL NUMERIK
+# ------------------------------------------------------------
+
+pairs(
+  data_numerik,
+  main = "Matriks Pasangan Variabel Numerik Penjualan UMKM",
+  pch = 19,
+  col = "#2F4156",
+  cex = 0.8
+)
+
+
+# ============================================================
+# BAGIAN 6. VISUALISASI TIME SERIES
+# ============================================================
+
+# ------------------------------------------------------------
+# 18. LINE CHART: PENJUALAN HARIAN
+# ------------------------------------------------------------
+
+ggplot(data_umkm, aes(x = Tanggal, y = Penjualan)) +
+  geom_line(color = "#2F4156", linewidth = 0.8) +
+  labs(
+    title = "Fluktuasi Tren Harian Nilai Penjualan UMKM Selama 2025",
+    x = "Tanggal",
+    y = "Penjualan (Rp)"
+  )
+
+
+# ------------------------------------------------------------
+# 19. LINE CHART DENGAN RATA-RATA BERGERAK 7 HARI
+# ------------------------------------------------------------
+
+data_waktu <- data_umkm %>%
+  arrange(Tanggal) %>%
+  mutate(
+    Rata_Rata_7_Hari = as.numeric(
+      stats::filter(
+        Penjualan,
+        filter = rep(1 / 7, 7),
+        sides = 1
+      )
+    )
+  )
+
+ggplot(data_waktu, aes(x = Tanggal)) +
+  geom_line(
+    aes(y = Penjualan),
+    alpha = 0.4
+  ) +
+  geom_line(
+    aes(y = Rata_Rata_7_Hari),
+    color = "red",
+    linewidth = 1
+  ) +
+  labs(
+    title = "Tren Penjualan Harian dan Rata-rata Bergerak 7 Hari",
+    x = "Tanggal",
+    y = "Penjualan (Rp)"
+  )
+
+
+# ------------------------------------------------------------
+# 20. LINE CHART: TOTAL PENJUALAN BULANAN
+# ------------------------------------------------------------
+
+penjualan_bulanan <- data_umkm %>%
+  group_by(Bulan) %>%
+  summarise(
+    Total_Penjualan = sum(Penjualan),
+    .groups = "drop"
+  ) %>%
+  arrange(Bulan)
+
+ggplot(
+  penjualan_bulanan,
+  aes(
+    x = as.Date(paste0(Bulan, "-01")),
+    y = Total_Penjualan
+  )
+) +
+  geom_line(color = "#2F4156", linewidth = 0.8) +
+  geom_point(size = 2, color = "#336699") +
+  labs(
+    title = "Tren Total Akumulasi Penjualan Bulanan (2025)",
+    x = "Bulan",
+    y = "Total Penjualan (Rp)"
+  )
+
+
+# ------------------------------------------------------------
+# 21. BOXPLOT: SEBARAN PENJUALAN PER BULAN KALENDER
+# ------------------------------------------------------------
+
+ggplot(
+  data_umkm,
+  aes(x = Nama_Bulan, y = Penjualan)
+) +
+  geom_boxplot(fill = "#336699", width = 0.5, alpha = 0.7) +
+  labs(
+    title = "Sebaran Nilai Transaksi Harian pada Masing-Masing Bulan",
+    x = "Bulan",
+    y = "Penjualan (Rp)"
+  )
+
+
+# ============================================================
+# BAGIAN 7. VISUALISASI MULTIVARIAT
+# ============================================================
+
+# ------------------------------------------------------------
+# 22. FACET PLOT: JUMLAH DAN PENJUALAN PER PRODUK
+# ------------------------------------------------------------
+
+ggplot(data_umkm, aes(x = Jumlah, y = Penjualan)) +
+  geom_point(alpha = 0.6, size = 1.8) +
+  facet_wrap(~ Produk, ncol = 2) +
+  labs(
+    title = "Hubungan Jumlah Produk dan Penjualan Berdasarkan Kategori",
+    x = "Jumlah Produk",
+    y = "Penjualan (Rp)"
+  )
+
+
+# ------------------------------------------------------------
+# 23. HEATMAP: PENJUALAN PER WILAYAH DAN PRODUK
+# ------------------------------------------------------------
+
+ringkasan_heatmap <- data_umkm %>%
+  group_by(Wilayah, Produk) %>%
+  summarise(
+    Total_Penjualan = sum(Penjualan),
+    .groups = "drop"
+  )
+
+ggplot(
+  ringkasan_heatmap,
+  aes(x = Produk, y = Wilayah, fill = Total_Penjualan)
+) +
+  geom_tile(color = "white") +
+  geom_text(
+    aes(label = round(Total_Penjualan / 1000000, 1)),
+    size = 3.5
+  ) +
+  labs(
+    title = "Heatmap Total Penjualan Berdasarkan Wilayah dan Produk",
+    subtitle = "Label dalam juta rupiah",
+    x = "Produk",
+    y = "Wilayah",
+    fill = "Penjualan (Rp)"
+  )
+
+
+# ------------------------------------------------------------
+# 24. RADAR CHART: PERBANDINGAN KINERJA PRODUK
+# ------------------------------------------------------------
+
+data_radar <- data_umkm %>%
+  group_by(Produk) %>%
+  summarise(
+    Total_Penjualan = sum(Penjualan),
+    Jumlah_Transaksi = n(),
+    Rata_Rata_Transaksi = mean(Penjualan),
+    .groups = "drop"
+  ) %>%
+  mutate(
+    Skor_Penjualan =
+      Total_Penjualan / max(Total_Penjualan) * 100,
+    Skor_Frekuensi =
+      Jumlah_Transaksi / max(Jumlah_Transaksi) * 100,
+    Skor_Rata_Rata =
+      Rata_Rata_Transaksi / max(Rata_Rata_Transaksi) * 100
+  ) %>%
+  select(
+    Produk,
+    Skor_Penjualan,
+    Skor_Frekuensi,
+    Skor_Rata_Rata
+  ) %>%
+  pivot_longer(
+    cols = -Produk,
+    names_to = "Indikator",
+    values_to = "Skor"
+  )
+
+ggplot(
+  data_radar,
+  aes(
+    x = Indikator,
+    y = Skor,
+    group = Produk,
+    color = Produk,
+    fill = Produk
+  )
+) +
+  geom_polygon(alpha = 0.1) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 2) +
+  coord_polar() +
+  labs(
+    title = "Radar Chart: Perbandingan Skor Kinerja Relatif Produk",
+    x = NULL,
+    y = "Skor Relatif (0-100)",
+    color = "Produk",
+    fill = "Produk"
+  )
+
+
+# ------------------------------------------------------------
+# 25. PCA BIPLOT: REDUKSI DIMENSI VARIABEL NUMERIK
+# ------------------------------------------------------------
+
+hasil_pca <- prcomp(
+  data_numerik,
+  center = TRUE,
+  scale. = TRUE
+)
+
+biplot(
+  hasil_pca,
+  main = "Biplot Analisis Komponen Utama (PCA) Variabel Numerik",
+  col = c("#2F4156", "red"),
+  cex = 0.8
+)
+
+# Proporsi variasi yang dijelaskan
+summary(hasil_pca)
+
+
+# ============================================================
+# BAGIAN 8. KUSTOMISASI GRAFIK
+# ============================================================
+
+# ------------------------------------------------------------
+# 26. GRAFIK PUBLIKASI: TOTAL PENJUALAN PER PRODUK
+# ------------------------------------------------------------
+
+grafik_final <- ggplot(
+  ringkasan_produk,
+  aes(
+    x = reorder(Produk, Total_Penjualan),
+    y = Total_Penjualan
+  )
+) +
+  geom_col(fill = "#2F4156", width = 0.6) +
+  coord_flip() +
+  scale_y_continuous(
+    labels = function(x) {
+      paste0(
+        "Rp ",
+        format(
+          x,
+          big.mark = ".",
+          decimal.mark = ",",
+          scientific = FALSE
+        )
+      )
+    }
+  ) +
+  labs(
+    title = "Kinerja Total Penjualan UMKM Berdasarkan Produk",
+    subtitle = "Data simulasi operasional tahun 2025",
+    x = "Kategori Produk",
+    y = "Total Penjualan",
+    caption = "Sumber: Data Simulasi Praktikum Analisis Data"
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(
+    plot.title = element_text(face = "bold", size = 13, color = "#2F4156"),
+    axis.title = element_text(face = "bold")
+  )
+
+print(grafik_final)
+
+# Menyimpan grafik dalam resolusi tinggi
+ggsave(
+  filename = "grafik_penjualan_umkm.png",
+  plot = grafik_final,
+  width = 8,
+  height = 5,
+  dpi = 300
+)
+
+
+# ============================================================
+# BAGIAN 9. VISUALISASI INTERAKTIF DENGAN PLOTLY
+# ============================================================
+
+# ------------------------------------------------------------
+# 27. INTERACTIVE SCATTER PLOT: PENJUALAN UMKM
+# ------------------------------------------------------------
+
+grafik_interaktif <- ggplot(
+  data_umkm,
+  aes(
+    x = Jumlah,
+    y = Penjualan,
+    color = Produk,
+    text = paste0(
+      "Tanggal: ", Tanggal,
+      "<br>Produk: ", Produk,
+      "<br>Jumlah: ", Jumlah,
+      "<br>Harga: ", Harga,
+      "<br>Penjualan: ", Penjualan
+    )
+  )
+) +
+  geom_point(alpha = 0.7, size = 2) +
+  scale_color_brewer(palette = "Set2") +
+  labs(
+    title = "Scatter Plot Interaktif: Kuantitas vs Penjualan UMKM",
+    x = "Jumlah Produk",
+    y = "Penjualan (Rp)",
+    color = "Produk"
+  )
+
+ggplotly(
+  grafik_interaktif,
+  tooltip = "text"
+)
+
+
+# ============================================================
+# SELESAI
+# ============================================================
+
+cat("Seluruh skrip visualisasi data selesai dijalankan.\n")
+
+# ---------------------------------------------------------------------------
+# TUGAS REFLEKSI SETELAH LATIHAN (dijawab pada laporan, bukan diubah dalam R)
+# 1. Pilih tiga grafik yang sesuai untuk membandingkan kategori. Mengapa?
+# 2. Apa perbedaan bar chart, histogram, dan boxplot berdasarkan jenis datanya?
+# 3. Apa keterbatasan scatter plot antara Jumlah dan Penjualan pada data ini?
+# 4. Jelaskan perbedaan penjualan nominal bulanan dan distribusi harian bulanan.
+# 5. Tunjukkan hasil grafik 26 (PNG) dan satu tangkapan grafik interaktif 27.
+# 6. Sebutkan dua keputusan bisnis yang mungkin didukung grafik, dengan
+#    memperjelas bahwa semua temuan di sini hanya berasal dari data simulasi.
+# ---------------------------------------------------------------------------
